@@ -1,0 +1,17 @@
+# Central configuration. All scripts read from here; do not hard-code these values elsewhere.
+tickers: [SPY, QQQ]
+start_date: "2015-01-01"
+end_date: "2026-10-01"      # exclusive in yfinance
+
+split:
+  train_end: "2021-12-31"
+  val_end: "2023-12-31"     # test = everything after val_end
+
+backtest:
+  cost_bps: 5               # per side, applied on position changes
+  cost_sensitivity_bps: [0, 5, 10, 20]
+  signal_threshold: 0.5
+  annualization: 252
+  risk_free_rate: 0.0
+
+random_state: 42
