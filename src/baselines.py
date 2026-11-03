@@ -9,7 +9,7 @@ def buy_and_hold_signal(close: pd.Series) -> pd.Series:
 
 def ma_crossover_signal(close: pd.Series, fast: int = 20, slow: int = 50) -> pd.Series:
     """1 when the fast MA is above the slow MA at the close of day t, else 0."""
-    raise NotImplementedError
+    return (close.rolling(fast).mean() > close.rolling(slow).mean()).astype(int)
 
 
 def exposure_matched_signal(index, exposure: float, seed: int = 42) -> pd.Series:
