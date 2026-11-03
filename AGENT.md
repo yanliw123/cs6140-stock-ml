@@ -6,8 +6,9 @@ Guidance for AI coding assistants working in this repository.
 
 CS6140 Machine Learning term project. Predict whether SPY / QQQ close higher on the next trading
 day using daily Yahoo Finance data (2015-01 to 2026-09), turn predictions into a long-or-cash
-strategy, and compare against Buy & Hold, a 20/50 Moving Average Crossover, and an Always-Up
-classifier. Models: Logistic Regression, Random Forest, SVM (RBF). Tools: Python, pandas,
+strategy, and compare against Buy & Hold, a 20/50 Moving Average Crossover, an exposure-matched
+random baseline, and an Always-Up classifier. The key question is what nonlinear models add beyond
+simple price history and baselines after costs. Models: Logistic Regression (linear baseline) and Random Forest (main nonlinear model); SVM (RBF) is optional. Tools: Python, pandas,
 scikit-learn, yfinance, matplotlib. Runs on a laptop CPU; no deep learning, no GPU.
 
 ## Layout
@@ -26,15 +27,19 @@ scikit-learn, yfinance, matplotlib. Runs on a laptop CPU; no deep learning, no G
 
 1. Feature row `t` uses only data available at the close of day `t`. Only backward-looking
    `rolling`, `shift(k>0)`, `pct_change`. Never `shift(-k)` in features.
-2. Label: `y_t = 1 if Close[t+1] > Close[t] else 0` (adjusted prices). Drop the last row.
-3. Backtest applies the signal with a one-day delay: `position = signal.shift(1)`. Costs are charged
-   on `abs(position.diff())`. All strategies, including baselines, go through `src/backtest.backtest`.
-4. Splits are chronological by date. Never shuffle; never use `train_test_split(shuffle=True)` or
+2. Trade timing: the signal for day t is computed after the close of day t, so the earliest trade
+   is the **open of day t+1**. The position is held from open t+1 to open t+2. Today's close can
+   never justify a trade at or before today's close.
+3. Label matches the trade: `y_t = 1 if Open[t+2] > Open[t+1] else 0` (adjusted prices). Drop the
+   last two rows.
+4. Backtest uses open-to-open returns and `position = signal.shift(2)`. Costs are charged on
+   `abs(position.diff())`. All strategies, including baselines, go through `src/backtest.backtest`.
+5. Splits are chronological by date. Never shuffle; never use `train_test_split(shuffle=True)` or
    plain `KFold`. Use the validation set, `PredefinedSplit`, or `TimeSeriesSplit`.
-5. Scalers and any fitted transform live inside an sklearn `Pipeline`, fit on training data only.
-6. The test set (after `val_end`) is used once, at the end. Do not tune features, hyperparameters,
+6. Scalers and any fitted transform live inside an sklearn `Pipeline`, fit on training data only.
+7. The test set (after `val_end`) is used once, at the end. Do not tune features, hyperparameters,
    or thresholds based on test results.
-7. Use ratios/returns as features, not raw price levels.
+8. Use ratios/returns as features, not raw price levels.
 
 ## Conventions
 

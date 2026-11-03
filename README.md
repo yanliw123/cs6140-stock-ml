@@ -6,6 +6,9 @@ Can Logistic Regression, Random Forest, and SVM predict next-day up/down moves o
 and does a long-or-cash strategy built on those predictions beat Buy & Hold and a Moving Average
 Crossover after transaction costs?
 
+Timing: signals use data up to the close of day t and trade at the open of day t+1
+(held to the open of day t+2). The label is defined on the same open-to-open return.
+
 ## Setup
 
 ```bash

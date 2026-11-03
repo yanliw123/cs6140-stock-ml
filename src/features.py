@@ -11,8 +11,14 @@ def make_features(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def make_label(df: pd.DataFrame) -> pd.Series:
-    """y_t = 1 if Close_{t+1} > Close_t else 0. The last row has no label and must be dropped."""
-    raise NotImplementedError
+    """Label aligned with the trade we can actually make.
+
+    The signal is known after the close of day t, so the earliest trade is the open of day t+1.
+    y_t = 1 if Open[t+2] > Open[t+1] else 0. The last two rows have no label and must be dropped.
+    """
+    open_ = df["Open"]
+    future = open_.shift(-2) / open_.shift(-1) - 1
+    return (future > 0).astype("Int64").where(future.notna())
 
 
 def rsi(close: pd.Series, window: int = 14) -> pd.Series:
