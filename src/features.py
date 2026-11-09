@@ -5,9 +5,35 @@ Rule: the feature row for day t may only use information available at the close 
 import pandas as pd
 
 
+def rsi(close: pd.Series, window: int = 14) -> pd.Series:
+    """Wilder-smoothed RSI."""
+    delta = close.diff()
+    gain = delta.clip(lower=0).ewm(alpha=1 / window, adjust=False, min_periods=window).mean()
+    loss = (-delta.clip(upper=0)).ewm(alpha=1 / window, adjust=False, min_periods=window).mean()
+    return 100 - 100 / (1 + gain / loss)
+
+
 def make_features(df: pd.DataFrame) -> pd.DataFrame:
-    """Lagged returns, MA deviation, MA20>MA50 flag, RSI(14), rolling volatility, volume ratio."""
-    raise NotImplementedError
+    """Lagged returns, MA deviation, MA20>MA50 flag, RSI(14), rolling volatility, volume ratio.
+
+    Every column is a ratio or return computed with backward-looking windows only.
+    """
+    close, open_, vol = df["Close"], df["Open"], df["Volume"]
+    ret = close.pct_change()
+    f = pd.DataFrame(index=df.index)
+    for k in (1, 2, 3, 5, 10):
+        f[f"ret_{k}"] = close.pct_change(k)
+    f["gap"] = open_ / close.shift(1) - 1          # overnight move into day t
+    f["intraday"] = close / open_ - 1              # open-to-close move on day t
+    for w in (5, 10, 20, 50):
+        f[f"ma_dev_{w}"] = close / close.rolling(w).mean() - 1
+    f["ma20_gt_ma50"] = (close.rolling(20).mean() > close.rolling(50).mean()).astype(float)
+    f["rsi_14"] = rsi(close, 14)
+    f["vol_10"] = ret.rolling(10).std()
+    f["vol_20"] = ret.rolling(20).std()
+    f["range"] = (df["High"] - df["Low"]) / close
+    f["volume_ratio"] = vol / vol.rolling(20).mean()
+    return f
 
 
 def make_label(df: pd.DataFrame) -> pd.Series:
@@ -21,6 +47,8 @@ def make_label(df: pd.DataFrame) -> pd.Series:
     return (future > 0).astype("Int64").where(future.notna())
 
 
-def rsi(close: pd.Series, window: int = 14) -> pd.Series:
-    """Wilder-smoothed RSI."""
-    raise NotImplementedError
+def build_dataset(df: pd.DataFrame) -> pd.DataFrame:
+    """Features + label `y`, with warm-up rows and unlabeled tail rows dropped."""
+    data = make_features(df)
+    data["y"] = make_label(df)
+    return data.dropna().astype({"y": int})
