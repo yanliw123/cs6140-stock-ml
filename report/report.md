@@ -2,8 +2,6 @@
 
 CS6140 Term Project, Track 3 (Build a Pipeline for a Real Problem)
 
-<!-- DRAFT. Sections 4-6 are filled in after the single final run on the test set. -->
-
 ## 1. Introduction
 
 Can standard classifiers predict whether SPY (S&P 500 ETF) or QQQ (Nasdaq-100 ETF) will go up on
@@ -50,12 +48,11 @@ The "LR (lags only)" model uses just the five past returns, as a "simple price h
 |---|---|---|---|---|
 | Train | 2015-03 to 2021-12 | 1,712 | 57.9% | fit |
 | Validation | 2022-01 to 2023-12 | 499 | 49.7% (SPY), 50.9% (QQQ) | tune hyperparameters, choose design |
-| Test | 2024-01 to 2026-09 | 687 | | final evaluation, run once |
+| Test | 2024-01 to 2026-09 | 687 | 57.1% (SPY), 57.4% (QQQ) | final evaluation, run once |
 
 The last two rows of train and of validation are dropped (purged), because their labels use
-opens that fall in the next period. Note the shift in base rate: the training period was a
-strong bull market (58% up days) while the validation period (which includes the 2022 bear
-market) is close to 50%.
+opens that fall in the next period. Note the shift in base rate: the training and test periods are strong bull markets (57-58% up
+days) while the validation period, which includes the 2022 bear market, is close to 50%.
 
 ## 3. Methods
 
@@ -69,9 +66,15 @@ the chosen configuration is refit on train + validation before predicting the te
 | Random Forest (300 trees) | max_depth in {3, 5, 8}, min_samples_leaf in {20, 50, 100} |
 | SVM (RBF, Platt-scaled probabilities) | C in {0.1, 1, 10}, gamma in {scale, 0.01} |
 
-**Decision threshold.** TODO after freeze: fixed 0.5, or the median predicted probability on each
-model's own fit data. With a 0.5 threshold every model inherits the training period's 58% up
-rate and predicts "up" on 90-100% of days, which makes the strategy almost identical to Buy & Hold.
+**Decision threshold (frozen before testing).** A model goes long when its predicted P(up)
+exceeds the median predicted probability on its own fit data, so it is in the market on roughly
+half of the fit days. With the default 0.5 threshold every model inherits the training period's
+58% up rate and predicts "up" on 88-100% of validation days, so the strategy is almost identical to
+Buy & Hold (beta 0.88-1.00 on validation; `results/tables/appendix_threshold_0.5/`). That design
+cannot tell us anything about timing, so the median threshold was chosen on the validation period
+and frozen, together with the model list, grids and features, in commit `760e037` before the test
+set was used. The threshold uses only the model's predictions on its own fit data, never
+validation or test outcomes.
 
 **Backtest.** Long-or-cash, no leverage or shorting. Daily return = position x open-to-open return,
 with `position = signal.shift(2)` so that a signal from the close of day *t* earns
@@ -101,12 +104,180 @@ beta = 0.5 for a random half-time strategy; every walk-forward fit ends before t
 
 ## 4. Results
 
-TODO after the final run.
+All numbers below come from `python scripts/run_all.py --final`, run once with the frozen
+configuration. Trading results are net of 5 bps per side unless stated. Full tables are in
+`results/tables/`, figures in `results/figures/`.
+
+### 4.1 Classification: near chance
+
+| Model | SPY val AUC | SPY test AUC | SPY test acc. | QQQ val AUC | QQQ test AUC | QQQ test acc. |
+|---|---|---|---|---|---|---|
+| LR (lags only) | 0.507 | 0.470 | 0.485 | 0.502 | 0.526 | 0.518 |
+| LR | 0.502 | 0.470 | 0.461 | 0.506 | 0.511 | 0.525 |
+| RF | 0.504 | 0.495 | 0.499 | 0.532 | 0.492 | 0.483 |
+| SVM | 0.517 | 0.491 | 0.495 | 0.573 | 0.481 | 0.450 |
+| Always-Up | 0.500 | 0.500 | **0.571** | 0.500 | 0.500 | **0.574** |
+
+Every test ROC-AUC lies between 0.47 and 0.53. With about 687 test days, the standard error of an
+AUC near 0.5 is roughly 0.022, so none of these differs meaningfully from chance. The best
+validation model (SVM on QQQ, AUC 0.573) falls to 0.481 on test, which is what selection noise on
+a near-random signal looks like. Every model's accuracy is below that of Always-Up, because the
+test period has 57% up days while the models predict "up" only about half the time (confusion
+matrices: `confusion_test_*.png`). Nonlinear models (RF, SVM) do not beat the linear ones, and
+the full 17-feature set does not beat the five lagged returns.
+
+![Confusion matrices, SPY test](../results/figures/confusion_test_SPY.png)
+
+### 4.2 Trading: is it just market exposure?
+
+Test period 2024-01 to 2026-09, 5 bps per side:
+
+| Strategy | Ticker | Cum. return | Sharpe | Max DD | Trades | Exposure | Beta | Alpha (ann.) | Alpha t | Beats random twin |
+|---|---|---|---|---|---|---|---|---|---|---|
+| LR (lags only) | SPY | 5.6% | 0.23 | -13.1% | 331 | 49% | 0.53 | -8.2% | -1.81 | 47% |
+| LR | SPY | 14.9% | 0.48 | -12.6% | 293 | 51% | 0.58 | -6.0% | -0.90 | 69% |
+| RF | SPY | 9.9% | 0.37 | -13.2% | 274 | 51% | 0.48 | -5.7% | -1.02 | 58% |
+| SVM | SPY | 23.4% | 0.65 | -16.7% | 260 | 52% | 0.69 | -5.5% | -1.15 | 78% |
+| Buy & Hold | SPY | **68.6%** | **1.29** | -19.8% | 1 | 100% | 1.00 | 0 | | |
+| MA 20/50 | SPY | 41.2% | 1.21 | **-9.6%** | 11 | 81% | 0.48 | 3.4% | 0.67 | |
+| LR (lags only) | QQQ | 21.6% | 0.51 | -19.4% | 198 | 48% | 0.63 | -7.4% | -1.38 | 66% |
+| LR | QQQ | 47.5% | 1.05 | -15.9% | 250 | 49% | 0.49 | 3.0% | 0.40 | 91% |
+| RF | QQQ | 6.6% | 0.24 | -16.3% | 250 | 47% | 0.42 | -7.4% | -1.17 | 45% |
+| SVM | QQQ | 8.9% | 0.33 | -15.4% | 244 | 37% | 0.30 | -3.8% | -0.63 | 62% |
+| Buy & Hold | QQQ | **87.7%** | **1.21** | -24.2% | 1 | 100% | 1.00 | 0 | | |
+| MA 20/50 | QQQ | 44.1% | 0.95 | -15.6% | 13 | 74% | 0.54 | 0.9% | 0.14 | |
+
+"Beta" and "alpha" come from regressing each strategy's daily net return on the Buy & Hold return
+(Newey-West t-statistics). "Beats random twin" is the share of 100 random strategies with the same
+exposure that the model beats on Sharpe; 50% means no timing skill.
+
+**Yes: what the ML strategies earn is explained by market exposure.** All eight model strategies
+have beta between 0.30 and 0.69 and an alpha whose t-statistic is between -1.81 and +0.40; none is
+significantly different from zero, and seven of the eight are negative. Their return is roughly
+"beta times the market", minus costs. The single best-looking result, LR on QQQ (Sharpe 1.05, 91%
+of random twins beaten, alpha t = 0.40), is still statistically indistinguishable from a random
+half-in strategy, and it is one of eight model/ticker combinations, so one such result is
+expected by chance.
+
+A second check is the market's average return on days a strategy was invested versus in cash. A
+skilful timer is in on the good days. For SPY, the models were in on days that averaged +7.1 to
++10.1 bps and out on days averaging +5.9 to +9.2 bps, compared with +8.1 bps unconditionally: no
+consistent difference. Only LR on QQQ shows a gap (in +16.2 bps, out +4.2 bps), which again is a
+single, non-significant case.
+
+Because every model is in cash about half the time during a strong bull market, none comes close to
+Buy & Hold in cumulative return or Sharpe. Lower drawdowns (-13% vs -20% on SPY) follow from lower
+exposure, not from avoiding bad days; the MA 20/50 crossover achieves a better drawdown (-9.6%)
+with 11 trades. Results for the 0.5 threshold on the validation period, where the models are almost
+always invested, give the same conclusion from the other side: beta 0.88-1.00 and alpha near zero
+(`appendix_threshold_0.5/`).
+
+![SPY test equity curves](../results/figures/equity_test_SPY.png)
+![QQQ test equity curves](../results/figures/equity_test_QQQ.png)
+
+### 4.3 Transaction-cost sensitivity
+
+Test-period Sharpe at 0 / 5 / 20 bps per side (`cost_sensitivity_test_*.png`):
+
+| Strategy | SPY | QQQ |
+|---|---|---|
+| LR (lags only) | 0.76 / 0.23 / -1.33 | 0.73 / 0.51 / -0.14 |
+| LR | 0.93 / 0.48 / -0.86 | 1.36 / 1.05 / 0.11 |
+| RF | 0.83 / 0.37 / -1.00 | 0.58 / 0.24 / -0.77 |
+| SVM | 1.02 / 0.65 / -0.43 | 0.72 / 0.33 / -0.84 |
+| Buy & Hold | 1.29 / 1.29 / 1.29 | 1.21 / 1.21 / 1.21 |
+| MA 20/50 | 1.22 / 1.21 / 1.15 | 0.96 / 0.95 / 0.90 |
+
+The models trade 200-330 times in 2.75 years (one position change every two to three days), so
+cost matters a great deal: each 5 bps per side costs them roughly 0.2-0.5 of Sharpe, and at 20 bps
+every model strategy except LR on QQQ has a negative Sharpe. Even with zero cost, no model beats
+Buy & Hold on SPY, and only LR on QQQ does (1.36 vs 1.21). The break-even cost, the per-side cost
+at which gross alpha is used up, is undefined (no positive gross alpha) for six of the eight model
+strategies; it is 8.3 bps for LR on QQQ and 0.8 bps for SVM on QQQ. For comparison, the MA
+crossover trades so rarely that its Sharpe barely moves between 0 and 20 bps.
+
+![SPY Sharpe vs cost, test](../results/figures/cost_sensitivity_test_SPY.png)
+![QQQ Sharpe vs cost, test](../results/figures/cost_sensitivity_test_QQQ.png)
+
+### 4.4 Walk-forward
+
+The yearly expanding-window walk-forward re-tunes and refits every model each year
+(`wf_*_folds_*.csv`, `wf_*_auc_*.png`, `wf_*_sharpe_*.png`). Over the stitched periods, at 5 bps:
+
+| Model | SPY 2019-23 Sharpe | SPY 2024-26 Sharpe | QQQ 2019-23 Sharpe | QQQ 2024-26 Sharpe | Mean yearly AUC, 2024-26 (SPY / QQQ) | Alpha t, 2024-26 (SPY / QQQ) |
+|---|---|---|---|---|---|---|
+| LR (lags only) | 0.51 | 0.12 | 0.66 | 0.21 | 0.465 / 0.522 | -2.76 / -2.27 |
+| LR | 0.41 | 0.38 | 0.89 | 0.64 | 0.491 / 0.495 | -1.00 / -0.50 |
+| RF | 0.27 | 0.15 | 0.29 | 0.60 | 0.483 / 0.479 | -1.50 / -0.49 |
+| SVM | 0.48 | 0.55 | 0.75 | -0.39 | 0.507 / 0.458 | -2.12 / -1.93 |
+| Buy & Hold | 0.85 | 1.29 | 0.97 | 1.21 | | |
+| MA 20/50 | 0.55 | 1.21 | 0.64 | 0.95 | | |
+
+Results are unstable from year to year: SVM on SPY has a Sharpe of 1.27 in 2024 and 0.06 in 2025,
+while RF has 0.41 and 0.61 in those years and -1.17 in 2026, and the ranking of models changes
+every year. Across all eight walk-forward years (2019-2026), yearly AUCs range from 0.42 to 0.59 with no model consistently above 0.5. Over
+2024-2026 every model's walk-forward alpha is negative, and for LR (lags only) and SVM it is
+significantly so (t between -1.9 and -2.8), a sign that frequent re-tuning on noisy one-year
+validation windows adds turnover without adding skill. Buy & Hold has the highest Sharpe in every
+stitched period for both tickers.
+
+![SPY walk-forward Sharpe by year, 2024-2026](../results/figures/wf_test_sharpe_SPY.png)
+![QQQ walk-forward AUC by year, 2024-2026](../results/figures/wf_test_auc_QQQ.png)
 
 ## 5. Error Analysis and Discussion
 
-TODO after the final run.
+**Why the models fail to rank.** Next-day open-to-open direction of a broad index ETF is close to
+unpredictable from its own price and volume history: the features are public, widely used, and
+any persistent pattern would be traded away. The RF permutation importances on the test period
+are tiny (the largest drop in AUC when a feature is shuffled is under 0.008) and about half are
+negative, meaning that shuffling the feature *improves* test AUC (`importance_rf_test_*.png`). The
+ranking also changes between periods: on SPY the overnight gap is the most useful feature on
+validation and the most harmful one on test. This is a model fitting
+noise, consistent with an AUC of 0.5.
+
+![RF permutation importance, SPY test](../results/figures/importance_rf_test_SPY.png)
+
+**Base-rate shift is the main source of classification error.** The median threshold puts the
+model in the market about half the time. That is the right design for testing timing skill, but
+it guarantees errors in a period with 57% up days: about half of the model's "down" calls are
+wrong simply because most days are up. The 0.5 threshold has the opposite problem, inheriting the
+58% training base rate and almost never predicting "down". Neither choice adds information; they
+only move the strategy along the line between cash and Buy & Hold. This is the clearest way to
+see that the returns are a function of exposure, not of prediction.
+
+**Why the validation results did not carry over.** On validation (2022-2023, a period with 50% up
+days that includes a bear market), the models looked slightly better than their random twins
+(64-95% of twins beaten in the 2019-2023 walk-forward). On the test period the share falls to
+45-91%, with a median around 64%, and none of the alphas is significant. Two effects explain most of that. First, beating a random twin with the same exposure is
+easier than it looks, because the random twin switches position about 340 times and pays more
+cost than the models' 200-330 trades; part of the "edge" is lower turnover rather than skill.
+Second, picking the best of several models and grids on a two-year validation window rewards
+noise, as the SVM/QQQ drop from 0.573 to 0.481 AUC shows.
+
+**Does nonlinearity help?** No. RF and SVM do not beat LR on AUC, Sharpe or alpha, and the full
+feature set does not beat lagged returns alone. The simplest external baseline (MA 20/50, 11-13
+trades) has a better Sharpe than every model on SPY and every model but one on QQQ, mainly because
+it trades rarely and stays invested in up-trends.
 
 ## 6. Limitations and Conclusion
 
-TODO after the final run.
+**Limitations.** Two ETFs and one 2.75-year test period, which was a strong bull market; results in
+a sideways or falling market could differ, and the walk-forward gives only three test years. Costs
+are a flat 5 bps per side with no slippage model or bid-ask variation; we only trade at the open.
+Long-or-cash only, so the strategy cannot profit from correctly predicted down days, and cash earns
+no interest (risk-free rate 0). Features are limited to the ticker's own price and volume history;
+we deliberately did not add more technical indicators, as more indicators of the same kind are
+unlikely to change the conclusion and add more chances to overfit. The model and threshold were
+chosen on a two-year validation window that may not be representative. With eight model/ticker
+combinations, one result that looks good (LR on QQQ) is expected by chance.
+
+**Conclusion.** With a timing-correct label and backtest (signal at the close, trade at the next
+open), Logistic Regression, Random Forest and SVM predict next-day direction of SPY and QQQ at
+chance level (test AUC 0.47-0.53), and nonlinear models add nothing over a linear model on lagged
+returns. The trading returns of the resulting long-or-cash strategies are explained by their market
+exposure: beta of 0.3-0.7, alpha statistically indistinguishable from zero and mostly negative,
+and no better than random strategies with the same exposure. With 5 bps per side the models trail
+Buy & Hold and a 20/50 moving-average crossover on Sharpe and on cumulative return, and the
+walk-forward and cost analysis show this is not an artifact of one split or one cost level. The
+practical lesson is that, for daily index ETF timing, the dominant factors are how much of the time
+a strategy is invested and how often it trades, not the choice of classifier.

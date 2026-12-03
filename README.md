@@ -19,9 +19,28 @@ pip install -r requirements.txt
 ## Run
 
 ```bash
-python scripts/run_all.py      # full pipeline, writes to results/
-pytest                         # leakage checks
+pytest                                   # leakage and correctness tests
+python scripts/run_all.py                # validation only: tune, evaluate on 2022-2023,
+                                         # walk-forward over 2019-2023 (about 2 min)
+python scripts/run_all.py --final        # frozen design, refit on train+val, evaluate on the
+                                         # 2024-2026 test set and the 2024-2026 walk-forward
+python scripts/run_all.py --download     # optional: re-download data (default uses data/raw/)
 ```
+
+The design (models, grids, features, threshold `train_median`, costs) was frozen in commit
+`760e037` before the single test run. Re-running `--final` reproduces the committed results
+exactly (fixed seeds, committed data snapshot).
+
+## Results
+
+- `results/tables/`: classification, trading (with 0/5/10/20 bps cost sensitivity and
+  exposure-matched random baselines), exposure (beta/alpha vs Buy & Hold), RF permutation
+  importance, walk-forward folds; `*_val_*` = validation, `*_test_*` = test,
+  `wf_val_*` = walk-forward 2019-2023, `wf_test_*` = walk-forward 2024-2026,
+  `appendix_threshold_0.5/` = validation results with a fixed 0.5 threshold.
+- `results/figures/`: equity curves, Sharpe vs cost, confusion matrices, feature importance,
+  walk-forward AUC and Sharpe by year.
+- `report/report.md`: final write-up. `notebooks/02_results.ipynb` displays the tables.
 
 ## Layout
 
@@ -29,11 +48,12 @@ pytest                         # leakage checks
 config.yaml        tickers, dates, split points, costs, seed
 data/raw/          yfinance downloads (SPY.csv, QQQ.csv)
 data/processed/    feature + label tables
-src/               data, features, split, models, train, backtest, baselines, metrics, plots
+src/               data, features, split, models, train, backtest, baselines, metrics,
+                   analysis (beta/alpha), walkforward, plots
 notebooks/         01_eda (data checks), 02_results (report figures)
 scripts/run_all.py end-to-end pipeline
 results/           tables/ and figures/
-tests/             leakage tests
+tests/             leakage, exposure and walk-forward tests
 report/            final report
 ```
 
@@ -42,5 +62,5 @@ report/            final report
 | Set   | Dates                 | Use                         |
 |-------|-----------------------|-----------------------------|
 | Train | 2015-03 to 2021-12    | fit models                  |
-| Val   | 2022-01 to 2023-12    | hyperparameters, threshold  |
+| Val   | 2022-01 to 2023-12    | hyperparameters, design     |
 | Test  | 2024-01 to 2026-09    | final evaluation, run once  |
