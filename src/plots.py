@@ -5,12 +5,16 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 
+# One color per strategy in every figure (tab10).
+COLORS = {"LR (lags only)": "#1f77b4", "LR": "#ff7f0e", "RF": "#2ca02c", "SVM": "#d62728",
+          "Buy & Hold": "#9467bd", "MA 20/50": "#8c564b"}
+
 
 def equity_curves(returns: dict[str, pd.Series], title: str, path) -> None:
     """Plot growth of $1 for each strategy's daily return series."""
     fig, ax = plt.subplots(figsize=(8, 4.5))
     for name, r in returns.items():
-        ax.plot((1 + r.fillna(0)).cumprod(), label=name, linewidth=1.4)
+        ax.plot((1 + r.fillna(0)).cumprod(), label=name, linewidth=1.4, color=COLORS.get(name))
     ax.set_title(title)
     ax.set_ylabel("Growth of $1")
     ax.grid(alpha=0.3)
@@ -25,7 +29,8 @@ def cost_sensitivity(trade: pd.DataFrame, strategies: list[str], title: str, pat
     fig, ax = plt.subplots(figsize=(6.5, 4))
     for name in strategies:
         d = trade[trade.strategy == name].sort_values("cost_bps")
-        ax.plot(d["cost_bps"], d["sharpe"], marker="o", label=name, linewidth=1.4)
+        ax.plot(d["cost_bps"], d["sharpe"], marker="o", label=name, linewidth=1.4,
+                color=COLORS.get(name))
     ax.axhline(0, color="grey", linewidth=0.8)
     ax.set_xlabel("Cost per side (bps)")
     ax.set_ylabel("Annualized Sharpe")
@@ -75,9 +80,10 @@ def feature_importance(importance: pd.Series, title: str, path) -> None:
 
 def walk_forward_bars(folds: pd.DataFrame, metric: str, title: str, path) -> None:
     """Grouped bars of one metric per walk-forward year, one bar per strategy."""
-    wide = folds.pivot(index="year", columns="strategy", values=metric)
+    order = list(dict.fromkeys(folds["strategy"]))
+    wide = folds.pivot(index="year", columns="strategy", values=metric)[order]
     fig, ax = plt.subplots(figsize=(7, 4))
-    wide.plot.bar(ax=ax, width=0.8)
+    wide.plot.bar(ax=ax, width=0.8, rot=0, color=[COLORS.get(c, "grey") for c in order])
     ax.axhline(0 if metric != "roc_auc" else 0.5, color="grey", linewidth=0.8)
     ax.set_xlabel("Test year")
     ax.set_ylabel(metric)

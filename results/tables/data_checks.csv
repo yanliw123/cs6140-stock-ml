@@ -1,0 +1,3 @@
+ticker,rows,start,end,missing_values,duplicate_dates,zero_volume_days,nonpositive_prices,high_below_low,max_calendar_gap_days,model_rows,train_rows,val_rows,test_rows,train_up_share,val_up_share
+SPY,2953,2015-01-02,2026-09-30,0,0,0,0,0,4,2902,1712,499,687,0.5788551401869159,0.4969939879759519
+QQQ,2953,2015-01-02,2026-09-30,0,0,0,0,0,4,2902,1712,499,687,0.5788551401869159,0.5090180360721442
