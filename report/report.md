@@ -2,6 +2,20 @@
 
 CS6140 Term Project, Track 3 (Build a Pipeline for a Real Problem)
 
+## Abstract
+
+We build a leakage-safe pipeline for a question that is easy to get wrong: can machine learning
+time daily entries into SPY and QQQ well enough to beat simple strategies after costs? Signals are
+formed at the close and traded at the next open, the label is the exact return of that trade, the
+design was frozen before a single run on a 2024-2026 test set, and every strategy goes through the
+same cost-aware backtest. Logistic Regression, Random Forest and SVM rank next-day moves at chance
+level (test ROC-AUC 0.47-0.53). A beta/alpha decomposition shows that the returns these strategies
+do earn come from market exposure (beta 0.3-0.7), not from timing: alpha is statistically zero, and
+the models do no better than random strategies with the same exposure. A yearly walk-forward and a
+0-20 bps cost analysis show this is not an artifact of one split or one cost level. The main
+finding is that the share of time invested and the number of trades, not the choice of
+classifier, decide how such strategies perform.
+
 ## 1. Introduction
 
 Can standard classifiers predict whether SPY (S&P 500 ETF) or QQQ (Nasdaq-100 ETF) will go up on
@@ -11,11 +25,31 @@ Random Forest (the main nonlinear model) and an RBF Support Vector Machine again
 20/50-day Moving Average Crossover, an Always-Up classifier, and a random strategy that is in the
 market on the same share of days as each model.
 
+**Why the pipeline matters more than the model.** Backtests of daily stock prediction are easy to
+make look profitable by accident. Common pitfalls include: a label measured close-to-close while
+the trade could only happen at the next open; shuffled train/test splits or K-fold cross-validation
+that let the model see the future; scalers fit on the full data; tuning thresholds or features on
+the test period; ignoring trading costs; and comparing an often-out-of-market strategy only with
+Buy & Hold, which hides whether any edge is timing or simply less risk. Each of these can turn a
+coin flip into an apparent edge. Our pipeline is designed so that none of them can occur, and the
+`pytest` suite checks the ones that can be checked in code.
+
+**Contributions.**
+
+1. A reproducible, leakage-safe pipeline (signal at close *t*, trade at open *t+1*, label = sign
+   of that exact trade; chronological purged splits; one shared cost-aware backtest; tests for
+   look-ahead), with the design frozen in version control before the test set was used.
+2. A direct answer to "is the return just market exposure?": beta/alpha regression against Buy &
+   Hold with autocorrelation-robust t-statistics, in- vs out-of-market day returns, break-even cost,
+   and comparison with 100 exposure-matched random strategies per model.
+3. Robustness checks that matter more than extra indicators: a yearly expanding-window
+   walk-forward over 2019-2026 and Sharpe across 0-20 bps per side.
+4. A clear negative result: nonlinear models add nothing over a linear model on lagged returns,
+   and no model shows timing skill out of sample.
+
 Daily direction is close to a coin flip for liquid index ETFs, so a near-chance result is the
-expected outcome, not a failure. The more useful question is *where* any trading return comes
-from. A long-or-cash strategy that is invested most of the time will mostly earn the market's
-return, so we decompose each strategy's return into market exposure (beta) and timing skill
-(alpha), test the result in a yearly walk-forward, and ask how much cost the strategies can absorb.
+expected outcome. The more useful question is *where* any trading return comes from, and how
+reliably a pipeline can tell a real edge from exposure and noise.
 
 ## 2. Data and Features
 
@@ -278,6 +312,25 @@ returns. The trading returns of the resulting long-or-cash strategies are explai
 exposure: beta of 0.3-0.7, alpha statistically indistinguishable from zero and mostly negative,
 and no better than random strategies with the same exposure. With 5 bps per side the models trail
 Buy & Hold and a 20/50 moving-average crossover on Sharpe and on cumulative return, and the
-walk-forward and cost analysis show this is not an artifact of one split or one cost level. The
-practical lesson is that, for daily index ETF timing, the dominant factors are how much of the time
-a strategy is invested and how often it trades, not the choice of classifier.
+walk-forward and cost analysis show this is not an artifact of one split or one cost level.
+
+**Takeaways.**
+
+- *Evaluate timing against exposure, not just against Buy & Hold.* A strategy that is out of the
+  market half the time will have a lower drawdown and a different return than Buy & Hold whether or
+  not it has any skill. The beta/alpha decomposition and exposure-matched random baselines are what
+  separate the two, and they are cheap to add to any trading backtest.
+- *Turnover is the hidden cost of a noisy classifier.* A near-chance model flips position every two
+  to three days; at 5 bps per side that alone removes 0.2-0.5 of Sharpe, and at 20 bps it makes
+  almost every model strategy lose money.
+- *Validation edges on noisy targets do not survive.* The best validation model (SVM on QQQ, AUC
+  0.573) fell to 0.481 on test. Freezing the design before testing, and checking a walk-forward,
+  is what prevents such a selection effect from being reported as a result.
+- *Model choice is secondary here.* Moving from a linear model on five lagged returns to RF or SVM
+  on 17 features did not help. For daily index ETF timing, what decides performance is how much
+  of the time a strategy is invested and how often it trades.
+
+**Future work.** The pipeline can test other questions with the same safeguards: information that
+is not in the ticker's own price history (e.g. volatility index, rates, cross-asset signals),
+longer holding periods where costs matter less, a no-trade band around the threshold to cut
+turnover, or a market that is not dominated by one long bull run.
