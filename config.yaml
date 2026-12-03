@@ -12,7 +12,7 @@ backtest:
   cost_sensitivity_bps: [0, 5, 10, 20]
   # Decision threshold on P(up): a number, or "train_median" = median predicted probability on
   # the model's own fit data (so roughly half the fit days are "up"; never uses eval data).
-  signal_threshold: 0.5
+  signal_threshold: train_median   # frozen 2026-12-03 before the test run
   annualization: 252
   risk_free_rate: 0.0
 
