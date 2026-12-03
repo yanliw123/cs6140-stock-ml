@@ -1,9 +1,15 @@
 """Model pipelines and hyperparameter grids. Every model is wrapped with StandardScaler."""
+import warnings
+
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
+
+# SVC(probability=True) (Platt scaling) is deprecated from scikit-learn 1.9 but still works; we
+# only need its scores for ROC-AUC and a threshold, so keep it and pin scikit-learn < 1.11.
+warnings.filterwarnings("ignore", message=".*probability.*parameter was deprecated", category=FutureWarning)
 
 
 def get_models(random_state: int = 42) -> dict:
