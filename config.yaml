@@ -10,8 +10,16 @@ split:
 backtest:
   cost_bps: 5               # per side, applied on position changes
   cost_sensitivity_bps: [0, 5, 10, 20]
-  signal_threshold: 0.5
+  # Decision threshold on P(up): a number, or "train_median" = median predicted probability on
+  # the model's own fit data (so roughly half the fit days are "up"; never uses eval data).
+  signal_threshold: train_median   # frozen 2026-12-03 before the test run
   annualization: 252
   risk_free_rate: 0.0
+
+# Models in the comparison. lr_lags = logistic regression on lagged returns only.
+models: [lr_lags, lr, rf, svm]
+
+walk_forward:
+  first_test_year: 2019     # pilot folds: 2019..val_end year; final folds: years after val_end
 
 random_state: 42

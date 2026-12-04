@@ -1,6 +1,6 @@
 numpy>=1.26
 pandas>=2.2
-scikit-learn>=1.5
+scikit-learn>=1.5,<1.11
 yfinance>=0.2.50
 matplotlib>=3.8
 pyyaml>=6.0

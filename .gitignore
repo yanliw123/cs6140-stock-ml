@@ -5,10 +5,6 @@ __pycache__/
 venv/
 .env
 .DS_Store
-# Generated data and results (keep folder placeholders)
+# Generated feature tables (keep folder placeholder). results/ is committed: final tables and figures.
 data/processed/*
 !data/processed/.gitkeep
-results/tables/*
-!results/tables/.gitkeep
-results/figures/*
-!results/figures/.gitkeep

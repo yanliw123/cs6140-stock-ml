@@ -17,7 +17,8 @@ scikit-learn, yfinance, matplotlib. Runs on a laptop CPU; no deep learning, no G
 - `src/` — all reusable logic. Notebooks import from `src/`; they do not reimplement it.
   - `data.py` download/cache/check, `features.py` features + label, `split.py` chronological split,
     `models.py` pipelines + grids, `train.py` tuning, `backtest.py` strategy returns,
-    `baselines.py`, `metrics.py`, `plots.py`.
+    `baselines.py`, `metrics.py`, `analysis.py` (beta/alpha vs Buy & Hold), `walkforward.py`,
+    `plots.py`.
 - `scripts/run_all.py` — end-to-end pipeline writing to `results/`.
 - `tests/` — leakage and correctness tests (`pytest`).
 - `notebooks/` — EDA and report figures only.
@@ -37,7 +38,8 @@ scikit-learn, yfinance, matplotlib. Runs on a laptop CPU; no deep learning, no G
 5. Splits are chronological by date. Never shuffle; never use `train_test_split(shuffle=True)` or
    plain `KFold`. Use the validation set, `PredefinedSplit`, or `TimeSeriesSplit`.
 6. Scalers and any fitted transform live inside an sklearn `Pipeline`, fit on training data only.
-7. The test set (after `val_end`) is used once, at the end. Do not tune features, hyperparameters,
+7. The test set (after `val_end`) is used once, at the end; the design was frozen in commit 760e037
+   before that run. Do not tune features, hyperparameters,
    or thresholds based on test results.
 8. Use ratios/returns as features, not raw price levels.
 
