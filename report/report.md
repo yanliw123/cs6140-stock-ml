@@ -31,8 +31,19 @@ the trade could only happen at the next open; shuffled train/test splits or K-fo
 that let the model see the future; scalers fit on the full data; tuning thresholds or features on
 the test period; ignoring trading costs; and comparing an often-out-of-market strategy only with
 Buy & Hold, which hides whether any edge is timing or simply less risk. Each of these can turn a
-coin flip into an apparent edge. Our pipeline is designed so that none of them can occur, and the
-`pytest` suite checks the ones that can be checked in code.
+coin flip into an apparent edge [1, 2]. Our pipeline is designed so that none of them can occur, and
+the `pytest` suite checks the ones that can be checked in code.
+
+**Related work.** The efficient market hypothesis [3] implies that publicly available price
+history should carry little exploitable information about the next day's return, although
+short-horizon return autocorrelation has been documented [4]. Simple technical rules such as
+moving-average crossovers showed predictive power in older US data [5], which is why we include
+MA 20/50 as a baseline. More recent work applies tree ensembles and neural networks to equity
+returns [6, 7], typically in large cross-sections of stocks and with long-short portfolios; our
+setting, timing a single index ETF long-or-cash, is much harder because there is no
+cross-sectional spread to exploit. On methodology, we follow the purging and walk-forward
+practice of [2] and the warning of [1] that selecting among many backtests inflates apparent
+performance.
 
 **Contributions.**
 
@@ -71,7 +82,7 @@ trading open-to-open would give the model credit for a move it could not have tr
 | Past returns | close-to-close returns over 1, 2, 3, 5, 10 days |
 | Day *t* structure | overnight gap (`Open_t / Close_{t-1} - 1`), intraday move (`Close_t / Open_t - 1`), high-low range / close |
 | Trend | deviation of close from its 5/10/20/50-day moving average; MA20 > MA50 flag |
-| Momentum | RSI(14), Wilder smoothing |
+| Momentum | RSI(14), Wilder smoothing [9] |
 | Risk / activity | 10- and 20-day return volatility; volume / 20-day average volume |
 
 The "LR (lags only)" model uses just the five past returns, as a "simple price history" reference.
@@ -90,15 +101,15 @@ days) while the validation period, which includes the 2022 bear market, is close
 
 ## 3. Methods
 
-**Models.** All models are scikit-learn `Pipeline`s with a `StandardScaler` fit on training data
+**Models.** All models are scikit-learn [8] `Pipeline`s with a `StandardScaler` fit on training data
 only. Hyperparameters are chosen by validation ROC-AUC (fit on train, score on validation), then
 the chosen configuration is refit on train + validation before predicting the test period.
 
 | Model | Grid |
 |---|---|
 | Logistic Regression | C in {0.001, 0.01, 0.1, 1, 10} |
-| Random Forest (300 trees) | max_depth in {3, 5, 8}, min_samples_leaf in {20, 50, 100} |
-| SVM (RBF, Platt-scaled probabilities) | C in {0.1, 1, 10}, gamma in {scale, 0.01} |
+| Random Forest [10] (300 trees) | max_depth in {3, 5, 8}, min_samples_leaf in {20, 50, 100} |
+| SVM [11] (RBF, Platt-scaled probabilities [12]) | C in {0.1, 1, 10}, gamma in {scale, 0.01} |
 
 **Decision threshold (frozen before testing).** A model goes long when its predicted P(up)
 exceeds the median predicted probability on its own fit data, so it is in the market on roughly
@@ -117,13 +128,15 @@ sensitivity is reported at 0, 5, 10 and 20 bps. Every strategy, including the ba
 through the same backtest function.
 
 **Is it just market exposure?** For each strategy we regress its daily net return on the Buy &
-Hold return, `r_s = alpha + beta * r_m + e`, with Newey-West (5 lag) standard errors. Beta measures
+Hold return, `r_s = alpha + beta * r_m + e` (Jensen's alpha [13]), with Newey-West (5 lag)
+standard errors [14]. Beta measures
 how much of the return is market exposure; alpha (annualized) and its t-statistic measure timing
 skill net of costs. We also report the information ratio of the return in excess of Buy & Hold,
 the average market return on days the strategy was invested vs. in cash (a skilful timer is in on
 better-than-average days), and the break-even cost: the per-side cost at which gross alpha would
 be used up by turnover. Finally, each model is compared with 100 random long-or-cash strategies
-invested on the same share of days; `model_beats_share` is the share of those it beats on Sharpe.
+invested on the same share of days; `model_beats_share` is the share of those it beats on Sharpe
+ratio [15].
 
 **Walk-forward.** To check that results are not an artifact of one split, we also run a yearly
 expanding-window walk-forward. For test year *Y*, hyperparameters are tuned by fitting on all
@@ -153,9 +166,9 @@ configuration. Trading results are net of 5 bps per side unless stated. Full tab
 | Always-Up | 0.500 | 0.500 | **0.571** | 0.500 | 0.500 | **0.574** |
 
 Every test ROC-AUC lies between 0.47 and 0.53. With about 687 test days, the standard error of an
-AUC near 0.5 is roughly 0.022, so none of these differs meaningfully from chance. The best
+AUC near 0.5 is roughly 0.022 [16], so none of these differs meaningfully from chance. The best
 validation model (SVM on QQQ, AUC 0.573) falls to 0.481 on test, which is what selection noise on
-a near-random signal looks like. Every model's accuracy is below that of Always-Up, because the
+a near-random signal looks like [1]. Every model's accuracy is below that of Always-Up, because the
 test period has 57% up days while the models predict "up" only about half the time (confusion
 matrices: `confusion_test_*.png`). Nonlinear models (RF, SVM) do not beat the linear ones, and
 the full 17-feature set does not beat the five lagged returns.
@@ -262,7 +275,7 @@ stitched period for both tickers.
 
 **Why the models fail to rank.** Next-day open-to-open direction of a broad index ETF is close to
 unpredictable from its own price and volume history: the features are public, widely used, and
-any persistent pattern would be traded away. The RF permutation importances on the test period
+any persistent pattern would be traded away [3]. The RF permutation importances on the test period
 are tiny (the largest drop in AUC when a feature is shuffled is under 0.008) and about half are
 negative, meaning that shuffling the feature *improves* test AUC (`importance_rf_test_*.png`). The
 ranking also changes between periods: on SPY the overnight gap is the most useful feature on
@@ -334,3 +347,50 @@ walk-forward and cost analysis show this is not an artifact of one split or one 
 is not in the ticker's own price history (e.g. volatility index, rates, cross-asset signals),
 longer holding periods where costs matter less, a no-trade band around the threshold to cut
 turnover, or a market that is not dominated by one long bull run.
+
+## References
+
+[1] D. H. Bailey, J. M. Borwein, M. López de Prado, and Q. J. Zhu. Pseudo-mathematics and financial
+charlatanism: The effects of backtest overfitting on out-of-sample performance. *Notices of the
+American Mathematical Society*, 61(5):458-471, 2014.
+
+[2] M. López de Prado. *Advances in Financial Machine Learning*. Wiley, 2018.
+
+[3] E. F. Fama. Efficient capital markets: A review of theory and empirical work. *The Journal of
+Finance*, 25(2):383-417, 1970.
+
+[4] A. W. Lo and A. C. MacKinlay. Stock market prices do not follow random walks: Evidence from a
+simple specification test. *The Review of Financial Studies*, 1(1):41-66, 1988.
+
+[5] W. Brock, J. Lakonishok, and B. LeBaron. Simple technical trading rules and the stochastic
+properties of stock returns. *The Journal of Finance*, 47(5):1731-1764, 1992.
+
+[6] C. Krauss, X. A. Do, and N. Huck. Deep neural networks, gradient-boosted trees, random
+forests: Statistical arbitrage on the S&P 500. *European Journal of Operational Research*,
+259(2):689-702, 2017.
+
+[7] S. Gu, B. Kelly, and D. Xiu. Empirical asset pricing via machine learning. *The Review of
+Financial Studies*, 33(5):2223-2273, 2020.
+
+[8] F. Pedregosa et al. Scikit-learn: Machine learning in Python. *Journal of Machine Learning
+Research*, 12:2825-2830, 2011.
+
+[9] J. W. Wilder. *New Concepts in Technical Trading Systems*. Trend Research, 1978.
+
+[10] L. Breiman. Random forests. *Machine Learning*, 45(1):5-32, 2001.
+
+[11] C. Cortes and V. Vapnik. Support-vector networks. *Machine Learning*, 20(3):273-297, 1995.
+
+[12] J. C. Platt. Probabilistic outputs for support vector machines and comparisons to regularized
+likelihood methods. In *Advances in Large Margin Classifiers*, pages 61-74. MIT Press, 1999.
+
+[13] M. C. Jensen. The performance of mutual funds in the period 1945-1964. *The Journal of
+Finance*, 23(2):389-416, 1968.
+
+[14] W. K. Newey and K. D. West. A simple, positive semi-definite, heteroskedasticity and
+autocorrelation consistent covariance matrix. *Econometrica*, 55(3):703-708, 1987.
+
+[15] W. F. Sharpe. Mutual fund performance. *The Journal of Business*, 39(1):119-138, 1966.
+
+[16] J. A. Hanley and B. J. McNeil. The meaning and use of the area under a receiver operating
+characteristic (ROC) curve. *Radiology*, 143(1):29-36, 1982.
