@@ -4,7 +4,7 @@ CS6140 Term Project, Track 3 (Build a Pipeline for a Real Problem)
 
 ## Abstract
 
-We build a leakage-safe pipeline for a question that is easy to get wrong: can machine learning
+I build a leakage-safe pipeline for a question that is easy to get wrong: can machine learning
 time daily entries into SPY and QQQ well enough to beat simple strategies after costs? Signals are
 formed at the close and traded at the next open, the label is the exact return of that trade, the
 design was frozen before a single run on a 2024-2026 test set, and every strategy goes through the
@@ -20,7 +20,7 @@ classifier, decide how such strategies perform.
 
 Can standard classifiers predict whether SPY (S&P 500 ETF) or QQQ (Nasdaq-100 ETF) will go up on
 the next trading day, and does a long-or-cash strategy built on those predictions beat simple
-alternatives once trading costs are counted? We compare Logistic Regression (a linear baseline),
+alternatives once trading costs are counted? I compare Logistic Regression (a linear baseline),
 Random Forest (the main nonlinear model) and an RBF Support Vector Machine against Buy & Hold, a
 20/50-day Moving Average Crossover, an Always-Up classifier, and a random strategy that is in the
 market on the same share of days as each model.
@@ -31,16 +31,16 @@ the trade could only happen at the next open; shuffled train/test splits or K-fo
 that let the model see the future; scalers fit on the full data; tuning thresholds or features on
 the test period; ignoring trading costs; and comparing an often-out-of-market strategy only with
 Buy & Hold, which hides whether any edge is timing or simply less risk. Each of these can turn a
-coin flip into an apparent edge [1, 2]. Our pipeline is designed so that none of them can occur, and
+coin flip into an apparent edge [1, 2]. My pipeline is designed so that none of them can occur, and
 the `pytest` suite checks the ones that can be checked in code.
 
 **Related work.** The efficient market hypothesis [3] implies that publicly available price
 history should carry little exploitable information about the next day's return. Simple technical rules such as
-moving-average crossovers showed predictive power in older US data [4], which is why we include
+moving-average crossovers showed predictive power in older US data [4], which is why I include
 MA 20/50 as a baseline. More recent work applies tree ensembles and neural networks to equity
-returns [5, 6], typically in large cross-sections of stocks and with long-short portfolios; our
+returns [5, 6], typically in large cross-sections of stocks and with long-short portfolios; my
 setting, timing a single index ETF long-or-cash, is much harder because there is no
-cross-sectional spread to exploit. On methodology, we follow the purging and walk-forward
+cross-sectional spread to exploit. On methodology, I follow the purging and walk-forward
 practice of [2] and the warning of [1] that selecting among many backtests inflates apparent
 performance.
 
@@ -115,8 +115,8 @@ exceeds the median predicted probability on its own fit data, so it is in the ma
 half of the fit days. With the default 0.5 threshold every model inherits the training period's
 58% up rate and predicts "up" on 88-100% of validation days, so the strategy is almost identical to
 Buy & Hold (beta 0.88-1.00 on validation; `results/tables/appendix_threshold_0.5/`). That design
-cannot tell us anything about timing, so the median threshold was chosen on the validation period
-and frozen, together with the model list, grids and features, in commit `760e037` before the test
+says nothing about timing, so I chose the median threshold on the validation period
+and froze it, together with the model list, grids and features, in commit `760e037` before the test
 set was used. The threshold uses only the model's predictions on its own fit data, never
 validation or test outcomes.
 
@@ -126,18 +126,18 @@ with `position = signal.shift(2)` so that a signal from the close of day *t* ear
 sensitivity is reported at 0, 5, 10 and 20 bps. Every strategy, including the baselines, goes
 through the same backtest function.
 
-**Is it just market exposure?** For each strategy we regress its daily net return on the Buy &
+**Is it just market exposure?** For each strategy I regress its daily net return on the Buy &
 Hold return, `r_s = alpha + beta * r_m + e` (Jensen's alpha), with Newey-West (5 lag)
 standard errors [8]. Beta measures
 how much of the return is market exposure; alpha (annualized) and its t-statistic measure timing
-skill net of costs. We also report the information ratio of the return in excess of Buy & Hold,
+skill net of costs. I also report the information ratio of the return in excess of Buy & Hold,
 the average market return on days the strategy was invested vs. in cash (a skilful timer is in on
 better-than-average days), and the break-even cost: the per-side cost at which gross alpha would
 be used up by turnover. Finally, each model is compared with 100 random long-or-cash strategies
 invested on the same share of days; `model_beats_share` is the share of those it beats on Sharpe
 ratio.
 
-**Walk-forward.** To check that results are not an artifact of one split, we also run a yearly
+**Walk-forward.** To check that results are not an artifact of one split, I also run a yearly
 expanding-window walk-forward. For test year *Y*, hyperparameters are tuned by fitting on all
 data before *Y-1* and scoring on *Y-1*, the chosen model is refit on all data before *Y*, and
 year *Y* is predicted. Design choices were made on the 2019-2023 folds; the 2024-2026 folds are run
@@ -309,10 +309,10 @@ it trades rarely and stays invested in up-trends.
 
 **Limitations.** Two ETFs and one 2.75-year test period, which was a strong bull market; results in
 a sideways or falling market could differ, and the walk-forward gives only three test years. Costs
-are a flat 5 bps per side with no slippage model or bid-ask variation; we only trade at the open.
+are a flat 5 bps per side with no slippage model or bid-ask variation; I only trade at the open.
 Long-or-cash only, so the strategy cannot profit from correctly predicted down days, and cash earns
 no interest (risk-free rate 0). Features are limited to the ticker's own price and volume history;
-we deliberately did not add more technical indicators, as more indicators of the same kind are
+I deliberately did not add more technical indicators, as more indicators of the same kind are
 unlikely to change the conclusion and add more chances to overfit. The model and threshold were
 chosen on a two-year validation window that may not be representative. With eight model/ticker
 combinations, one result that looks good (LR on QQQ) is expected by chance.
