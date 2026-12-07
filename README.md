@@ -40,7 +40,7 @@ exactly (fixed seeds, committed data snapshot).
   `appendix_threshold_0.5/` = validation results with a fixed 0.5 threshold.
 - `results/figures/`: equity curves, Sharpe vs cost, confusion matrices, feature importance,
   walk-forward AUC and Sharpe by year.
-- `report/report.md`: final write-up. `notebooks/02_results.ipynb` displays the tables.
+- `report/ML_project.pdf`: final report. `notebooks/02_results.ipynb` displays the tables.
 
 ## Layout
 
